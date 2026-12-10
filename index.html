@@ -680,7 +680,8 @@ function cotDemo(t) {
   for (let k = 23; k >= 0; k--) { const f = 1 - k * 0.012 + Math.sin((h % 7) + k / 2) * 0.05; historia.push({ mes: addMonths(cur, -k), precio: round2(base * f) }); }
   return { precio: historia.at(-1).precio, moneda: 'EUR', nombre: DEMO_TICKERS.find(x => x.ticker === t)?.nombre || t, historia };
 }
-const COT_KEY = 'fin_cot_v1';
+const COT_KEY = 'fin_cot_app_v2';   // en la app solo hace falta el precio actual
+try { localStorage.removeItem('fin_cot_v1'); } catch {}
 async function cargarCotizaciones(tickers, forzar = false) {
   let cache = {}; try { cache = JSON.parse(lsGet(COT_KEY) || '{}'); } catch {}
   const falta = [...new Set(tickers)].filter(t => forzar || !cache[t] || Date.now() - cache[t].at > 15 * 60e3);
@@ -991,7 +992,7 @@ function demoApi() {
     async inversiones() { return invs.map(i => ({ ...i })); },
     async addInversion(r) { invs.push({ ...r, id: nid('inv'), hogar_id: 'h1', creada_por: 'm1', created_at: now() }); },
     async fijarPrecioManual(id, p) { const i = invs.find(x => x.id === id); i.precio_manual = p; i.precio_manual_fecha = p == null ? null : today(); },
-    async cotizaciones(tickers) { return Object.fromEntries(tickers.map(t => [t, cotDemo(t)])); },
+    async cotizaciones(tickers) { return Object.fromEntries(tickers.map(t => { const c = cotDemo(t); return [t, { ...c, historia: c.historia.slice(-1) }]; })); },
     async buscarTicker(q) { const n = normTxt(q); return DEMO_TICKERS.filter(x => normTxt(x.nombre + ' ' + x.ticker).includes(n)).slice(0, 6); },
     /* ---- v2: borrar/editar propio y solicitudes ---- */
     async borrarPropio(tabla, id) {
