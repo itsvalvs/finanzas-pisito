@@ -173,10 +173,25 @@ tbody tr.click{cursor:pointer}
 tbody tr.click:hover td{background:var(--surface-2)}
 
 .note{font-size:12.5px;color:var(--muted);margin-top:8px}
-.delta-up{font-weight:800}
-.delta-up::before{content:"▲ ";color:var(--critical);font-size:10px}
-.delta-down{font-weight:800}
-.delta-down::before{content:"▼ ";color:var(--good);font-size:10px}
+/* Flecha = dirección (sube/baja); color = si es bueno o malo. Gastos: bajar es bueno. Ingresos: subir es bueno. */
+.delta{font-weight:800}
+.delta.up::before{content:"▲ ";font-size:10px}
+.delta.down::before{content:"▼ ";font-size:10px}
+.delta.good::before{color:var(--good)}
+.delta.bad::before{color:var(--critical)}
+.fcrow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:4px 0 14px}
+@media (max-width:560px){.fcrow{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.fcrow .k{font-size:12px;font-weight:700;color:var(--muted)}
+.fcrow .v{font-size:21px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.fcrow .d{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.whatif{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;margin-top:12px;font-size:13px;color:var(--ink-2)}
+.whatif input{width:100%;accent-color:var(--accent)}
+.whatif b{font-variant-numeric:tabular-nums;min-width:96px;text-align:right}
+.seg.sm button{padding:6px 12px;font-size:13px}
+#fcCard .cardhead,#invCard .cardhead{flex-wrap:wrap}
+.gan{font-size:12.5px;font-weight:800}
+.gan.up{color:var(--good)}
+.gan.down{color:var(--critical)}
 
 /* Tooltip */
 .tip{position:fixed;z-index:60;pointer-events:none;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:11px;box-shadow:0 8px 24px rgba(0,0,0,.16);padding:9px 11px;font-size:12.5px;min-width:150px;opacity:0;transition:opacity .1s;font-variant-numeric:tabular-nums}
@@ -189,10 +204,18 @@ tbody tr.click:hover td{background:var(--surface-2)}
 .tip .sep{border-top:1px solid var(--line);margin:6px 0 5px}
 
 .empty{text-align:center;color:var(--muted);padding:30px 10px;font-size:14px}
-.login{max-width:420px;margin:12vh auto 0}
-.login h2{font-size:22px;font-weight:800;margin-bottom:6px}
-.login p{color:var(--muted);margin-bottom:16px}
-.login .btn{width:100%;margin-top:10px;padding:14px}
+/* Login: idéntico al de Gastos y Casa */
+.login{max-width:488px;margin:10vh auto 0}
+.login h2{font-size:22px;font-weight:800;letter-spacing:-.02em;margin-bottom:6px}
+.login p{color:var(--muted);margin-bottom:18px}
+.field{display:block;width:100%;padding:13px 14px;border-radius:12px;border:1px solid var(--line);background:var(--surface);outline:none;font-size:16px}
+.field:focus{border-color:var(--accent)}
+.primary{display:block;width:100%;max-width:488px;margin:0 auto;padding:16px;border-radius:15px;background:var(--accent);color:var(--on-accent);font-weight:800;font-size:16px;letter-spacing:-.01em;transition:transform .1s,opacity .15s}
+.primary:active{transform:scale(.985)}
+.primary:disabled{opacity:.55}
+.mt{margin-top:10px}
+.hint{font-size:13px;color:var(--muted);margin-top:8px}
+.hint:empty{display:none}
 .linkbtn{font-weight:700;color:var(--accent);font-size:14px;padding:12px 0;display:block;margin:0 auto}
 .code{text-align:center;font-size:26px;font-weight:800;letter-spacing:.3em;font-variant-numeric:tabular-nums}
 .menu a{display:block;width:100%;text-align:left;padding:9px 8px;border-radius:8px;font-weight:700;color:inherit;text-decoration:none}
@@ -243,16 +266,16 @@ tbody tr.click:hover td{background:var(--surface-2)}
       <h2>Entra con tu email</h2>
       <p>Te enviamos un código de acceso. Solo funcionan los emails invitados al hogar.</p>
       <input class="field" id="loginEmail" type="email" inputmode="email" autocomplete="email" placeholder="tu@email.com">
-      <button class="btn primary" id="loginBtn">Enviarme el código</button>
+      <button class="primary mt" id="loginBtn">Enviarme el código</button>
     </div>
     <div id="loginStep2" hidden>
       <h2>Escribe el código</h2>
       <p id="codeTxt"></p>
       <input class="field code" id="loginCode" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="······">
-      <button class="btn primary" id="codeBtn">Entrar</button>
+      <button class="primary mt" id="codeBtn">Entrar</button>
       <button class="linkbtn" id="codeBack">Cambiar email o reenviar</button>
     </div>
-    <p class="note" id="loginMsg"></p>
+    <p class="hint" id="loginMsg"></p>
   </section>
 
   <section id="view-msg" class="login" hidden>
@@ -277,6 +300,28 @@ tbody tr.click:hover td{background:var(--surface-2)}
           <div class="chart" id="capChart"></div>
         </div>
         <p class="note" id="capNote"></p>
+      </div>
+
+      <div class="card span-12" id="fcCard" hidden>
+        <div class="cardhead">
+          <div><h2>Previsión de capital</h2><div class="sub" id="fcSub"></div></div>
+          <div class="seg sm" id="fcSeg"></div>
+        </div>
+        <div class="fcrow" id="fcKpis"></div>
+        <div class="legend" id="fcLegend" style="margin-bottom:6px"></div>
+        <div class="chart" id="fcChart"></div>
+        <div class="whatif"><span>¿Y si ahorras más?</span><input type="range" id="fcExtra" min="-300" max="600" step="25" value="0" aria-label="Ahorro extra al mes"><b id="fcExtraTxt">+0 €/mes</b></div>
+        <p class="note" id="fcNote"></p>
+      </div>
+
+      <div class="card span-12" id="invCard" hidden>
+        <div class="cardhead">
+          <div><h2>Acciones e inversiones</h2><div class="sub" id="invSub"></div></div>
+          <div class="legend" id="invLegend"></div>
+        </div>
+        <div class="chart" id="invChart"></div>
+        <div class="list" id="invList" style="margin-top:12px"></div>
+        <p class="note" id="invNote"></p>
       </div>
 
       <div class="card span-12" id="objCard" hidden>
@@ -476,6 +521,14 @@ function demoApi() {
         saldo_actual: mensual.filter(x => x.cuenta_id === c.id).at(-1).saldo_fin_mes }));
       return { saldos, mensual };
     },
+    async inversiones() {
+      return [
+        { id: 'inv1', cuenta_id: 'a2', ticker: 'ITX.MC', empresa: 'Inditex', titulos: 20, precio_compra: 38.5, fecha_compra: addMonths(cur, -10), descontar: true },
+        { id: 'inv2', cuenta_id: 'a2', ticker: 'SAN.MC', empresa: 'Banco Santander', titulos: 150, precio_compra: 4.1, fecha_compra: addMonths(cur, -6), descontar: true },
+        { id: 'inv3', cuenta_id: 'a1', ticker: 'VWCE.DE', empresa: 'Vanguard FTSE All-World', titulos: 8, precio_compra: 112, fecha_compra: addMonths(cur, -4), descontar: true },
+      ];
+    },
+    async cotizaciones(tickers, desde) { return Object.fromEntries(tickers.map(t => [t, cotDemo(t, desde?.[t])])); },
     async balance() {
       const s = { m1: 0, m2: 0 };
       movs.forEach(m => { if (m.tipo !== 'gasto' || m.ambito !== 'compartido' || !m.pagado_por) return; const o = m.importe * (1 - m.pct_pagador); s.m1 += m.pagado_por === 'm1' ? o : -o; s.m2 += m.pagado_por === 'm2' ? o : -o; });
@@ -534,7 +587,41 @@ function supaApi() {
       return { saldos, mensual };
     },
     async balance() { return ok(await sb.from('v_balance_pareja').select('*').eq('hogar_id', hogarId)); },
+    async inversiones() { return ok(await sb.from('inversiones').select('*').eq('hogar_id', hogarId).order('fecha_compra')); },
+    async cotizaciones(tickers, desde) {
+      const { data, error } = await sb.functions.invoke('cotizaciones', { body: { tickers, desde } });
+      if (error) throw new Error('Sin cotizaciones en directo (despliega la función "cotizaciones"): se usa el precio manual o el de compra');
+      return data;
+    },
   };
+}
+
+/* ===================== Cotizaciones ===================== */
+function cotDemo(t, desde) {
+  const base = { 'ITX.MC': 46.2, 'SAN.MC': 5.9, 'IBE.MC': 13.4, 'TEF.MC': 3.9, AAPL: 205, MSFT: 410, 'VWCE.DE': 128 }[t] || 50;
+  let h = 0; for (const c of t) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  const cur = monthStart(today()), historia = [];
+  for (let k = 23; k >= 0; k--) { const f = 1 - k * 0.012 + Math.sin((h % 7) + k / 2) * 0.05; historia.push({ mes: addMonths(cur, -k), precio: round2(base * f) }); }
+  const ini = desde ? monthStart(desde) : cur;
+  return { precio: historia.at(-1).precio, moneda: 'EUR', nombre: t, historia: historia.filter(h => h.mes >= ini) };
+}
+/* Cotizaciones solo desde el mes en que compraste cada acción (nada de histórico anterior) */
+const COT_KEY = 'fin_cot_rep_v2';
+try { localStorage.removeItem('fin_cot_v1'); } catch {}
+async function cargarCotizaciones(invs) {
+  const desde = {};
+  invs.forEach(i => { if (!desde[i.ticker] || i.fecha_compra < desde[i.ticker]) desde[i.ticker] = i.fecha_compra; });
+  let cache = {}; try { cache = JSON.parse(lsGet(COT_KEY) || '{}'); } catch {}
+  const falta = Object.keys(desde).filter(t => !cache[t] || Date.now() - cache[t].at > 15 * 60e3 || cache[t].desde !== desde[t]);
+  let error = null;
+  if (falta.length) {
+    try {
+      const r = await api.cotizaciones(falta, Object.fromEntries(falta.map(t => [t, desde[t]])));
+      for (const [t, v] of Object.entries(r || {})) if (v && !v.error && isFinite(+v.precio)) cache[t] = { ...v, desde: desde[t], at: Date.now() };
+      lsSet(COT_KEY, JSON.stringify(cache));
+    } catch (e) { error = e.message; }
+  }
+  return { cache, error };
 }
 
 /* ===================== Estado ===================== */
@@ -543,6 +630,7 @@ const state = {
   started: false, cat: null, capital: null,
   mes: monthStart(today()), scope: lsGet('fin_rep_scope') === 'comun' ? 'comun' : 'mia',
   movs: [], trs: [], pres: [], presAll: [], objs: [], deud: [], bal: [], catAll: false,
+  invs: [], cot: {}, cotErr: null, fcHor: null, fcExtra: 0,
 };
 const me = () => state.cat.me;
 const otro = () => state.cat.miembros.find(m => m.id !== me().id);
@@ -569,7 +657,11 @@ function hideAll() { ['login', 'msg', 'resumen'].forEach(v => $('#view-' + v).hi
 function showLogin() {
   state.started = false; hideAll();
   $('#controls').hidden = true; $('#who').hidden = true;
-  $('#viewTitle').textContent = 'Entrar'; $('#view-login').hidden = false;
+  $('#viewTitle').textContent = 'Entrar'; $('#hogarName').textContent = 'Finanzas';
+  $('#demoBanner').hidden = true;
+  $('#loginEmail').value = lsGet('fin_email') || '';
+  $('#loginStep1').hidden = false; $('#loginStep2').hidden = true; $('#loginMsg').textContent = '';
+  $('#view-login').hidden = false;
 }
 function showMsg(t) { hideAll(); $('#controls').hidden = true; $('#msgText').textContent = t; $('#view-msg').hidden = false; }
 
@@ -585,6 +677,8 @@ async function start() {
     ]);
     state.movs.forEach(m => { m.importe = +m.importe; m.pct_pagador = +m.pct_pagador; m.mes = m.mes || monthStart(m.fecha); });
     state.trs.forEach(t => { t.importe = +t.importe; });
+    state.invs = (await api.inversiones().catch(() => [])).map(i => ({ ...i, titulos: +i.titulos, precio_compra: +i.precio_compra }));
+    if (state.invs.length) { const r = await cargarCotizaciones(state.invs); state.cot = r.cache; state.cotErr = r.error; }
   } catch (e) { state.started = false; return showMsg(e.message); }
   if (!comun()) state.scope = 'mia';
   if (!misCuentas().length && comun()) state.scope = 'comun';
@@ -669,7 +763,7 @@ async function renderResumen() {
   $$('#scopeSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === state.scope));
   $('#viewTitle').textContent = enComun() ? 'Cuenta común' : 'Mi cuenta';
   state.pres = presVigentes(mes);
-  renderKpis(); renderCapital(); renderObjetivos(); renderRitmo(); renderEvo(); renderCats(); renderFijoVar(); renderSide(); renderTop();
+  renderKpis(); renderCapital(); renderForecast(); renderInversiones(); renderObjetivos(); renderRitmo(); renderEvo(); renderCats(); renderFijoVar(); renderSide(); renderTop();
 }
 
 function deltaTxt(a, b, label, invertGood) {
@@ -677,8 +771,9 @@ function deltaTxt(a, b, label, invertGood) {
   const d = (a - b) / Math.abs(b);
   if (Math.abs(d) < 0.005) return `Igual que ${esc(label)}`;
   const up = d > 0;
-  const cls = invertGood ? (up ? 'delta-down' : 'delta-up') : (up ? 'delta-up' : 'delta-down');
-  return `<b class="${cls}" aria-label="${up ? 'sube' : 'baja'}">${pct(Math.abs(d))}</b> vs ${esc(label)}`;
+  // invertGood = true para ingresos/aportaciones (subir es bueno); por defecto (gastos) bajar es bueno
+  const cls = (invertGood ? up : !up) ? 'good' : 'bad';
+  return `<b class="delta ${up ? 'up' : 'down'} ${cls}" aria-label="${up ? 'sube' : 'baja'}">${pct(Math.abs(d))}</b> vs ${esc(label)}`;
 }
 
 function renderKpis() {
@@ -712,18 +807,23 @@ function niceMax(v) {
 }
 
 /* Gráfico de líneas genérico (admite huecos con null). */
-function lineChart(el, { labels, series, tip: tipFn, aria, showLabel }) {
+function lineChart(el, { labels, series, tip: tipFn, aria, showLabel, desdeCero = true }) {
   const n = labels.length;
   const W = Math.max(320, el.clientWidth || 700), H = W < 520 ? 210 : 250;
-  const m = { t: 22, r: W < 520 ? 76 : 96, b: 26, l: 50 };
+  const m = { t: 22, r: W < 520 ? 76 : 96, b: 26, l: W < 520 ? 50 : 58 };
   const iw = W - m.l - m.r, ih = H - m.t - m.b;
   const all = series.flatMap(s => s.vals.filter(v => v != null));
-  const max = niceMax(Math.max(...all, 1));
-  const x = i => m.l + (n > 1 ? (iw * i) / (n - 1) : iw / 2), y = v => m.t + ih * (1 - v / max);
-  const ticks = [0, .25, .5, .75, 1].map(f => f * max);
+  // Para capital (valores grandes que cambian poco) el eje no empieza en cero, para que se vea la evolución
+  let lo = 0, max;
+  if (!desdeCero && all.length) {
+    const mn = Math.min(...all), mx = Math.max(...all), step = niceMax(Math.max((mx - mn) / 4, 1));
+    lo = Math.floor(mn / step) * step; max = lo + Math.max(4, Math.ceil((mx - lo) / step)) * step;
+  } else max = niceMax(Math.max(...all, 1));
+  const x = i => m.l + (n > 1 ? (iw * i) / (n - 1) : iw / 2), y = v => m.t + ih * (1 - (v - lo) / (max - lo));
+  const ticks = [0, .25, .5, .75, 1].map(f => lo + f * (max - lo));
   const path = vals => { let d = '', pen = false; vals.forEach((v, i) => { if (v == null) { pen = false; return; } d += `${pen ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`; pen = true; }); return d; };
   const lastIdx = vals => { for (let i = vals.length - 1; i >= 0; i--) if (vals[i] != null) return i; return -1; };
-  const ends = series.map((s, k) => { const i = lastIdx(s.vals); return { s, k, i, v: s.vals[i], yy: i < 0 ? 0 : y(s.vals[i]) }; }).filter(e => e.i >= 0);
+  const ends = series.map((s, k) => { const i = lastIdx(s.vals); return { s, k, i, v: s.vals[i], yy: i < 0 ? 0 : y(s.vals[i]) }; }).filter(e => e.i >= 0 && !e.s.noLabel);
   const right = ends.filter(e => e.i === n - 1);
   if (right.length === 2 && Math.abs(right[0].yy - right[1].yy) < 30) {
     const mid = (right[0].yy + right[1].yy) / 2, up = right[0].yy <= right[1].yy ? 0 : 1;
@@ -737,7 +837,7 @@ function lineChart(el, { labels, series, tip: tipFn, aria, showLabel }) {
       <text x="${m.l - 8}" y="${y(t) + 4}" text-anchor="end">${NUM0.format(t)}</text>`).join('')}
     ${labels.map((l, i) => showLabel(i, W) ? `<text x="${x(i)}" y="${H - 6}" text-anchor="middle">${esc(l)}</text>` : '').join('')}
     <line class="xh" x1="0" x2="0" y1="${m.t}" y2="${m.t + ih}" stroke="var(--line)" stroke-width="1" visibility="hidden"/>
-    ${series.map(s => `<path d="${path(s.vals)}" fill="none" stroke="${s.color}" stroke-width="2" ${s.dash ? 'stroke-dasharray="5 4"' : ''} stroke-linejoin="round" stroke-linecap="round"/>`).join('')}
+    ${series.map(s => `<path d="${path(s.vals)}" fill="none" stroke="${s.color}" stroke-width="${s.width || 2}" ${s.opacity ? `stroke-opacity="${s.opacity}"` : ''} ${s.dash ? 'stroke-dasharray="5 4"' : ''} stroke-linejoin="round" stroke-linecap="round"/>`).join('')}
     ${ends.map(e => `<circle cx="${x(e.i)}" cy="${y(e.v)}" r="4" fill="${e.s.color}" stroke="var(--surface)" stroke-width="2"/>`).join('')}
     ${series.map((s, k) => `<circle class="hd" data-k="${k}" r="4.5" fill="${s.color}" stroke="var(--surface)" stroke-width="2" visibility="hidden"/>`).join('')}
     ${ends.map(endLabel).join('')}
@@ -816,8 +916,9 @@ function renderCapital() {
   if (!scope.length) { card.hidden = true; return; }
   card.hidden = false;
   $('#capTitle').textContent = enComun() ? 'Saldo de la cuenta común' : 'Tu capital';
-  const tiene = mes => cap.mensual.some(r => r.mes === mes && ids.has(r.cuenta_id));
-  const at = (mes, set = ids) => sum(cap.mensual.filter(r => r.mes === mes && set.has(r.cuenta_id)).map(r => +r.saldo_fin_mes));
+  const tiene = capTiene;
+  // Capital = dinero en cuentas (restando lo que salió para comprar acciones) + valor de mercado de las acciones
+  const at = (mes, set = ids) => capCaja(mes, set) + invMes(mes, invScope().filter(i => set.has(i.cuenta_id))).neto;
   const mes = state.mes, enCurso = mes === monthStart(today());
   const inicio = scope.map(c => c.fecha_saldo_inicial).sort()[0];
   const ini = sum(scope.map(c => +c.saldo_inicial));
@@ -836,17 +937,19 @@ function renderCapital() {
     $('#capDelta').innerHTML = `<b>${sg(dm)}</b> ${tiene(prev) ? 'este mes' : 'desde el inicio'} · <b>${sg(v - ini)}</b> desde ${esc(mesNombre(inicio))} ${inicio.slice(0, 4)}`
       + (teDeben > 0.004 ? `<br>Además te deben <b>${money0(teDeben)}</b> de préstamos` : '');
   }
-  const lista = scope.map(c => ({ c, v: at(mes, new Set([c.cuenta_id])), ok: cap.mensual.some(r => r.mes === mes && r.cuenta_id === c.cuenta_id) })).filter(x => x.ok);
-  $('#capCuentas').innerHTML = lista.length > 1 ? lista.map(x => `<div class="li"><span class="ic">${x.c.tipo === 'ahorro' ? '🏦' : '💳'}</span>
-      <div class="main"><div class="t">${esc(x.c.nombre)}</div></div><span class="amt">${money0(x.v)}</span></div>`).join('') : '';
-  $('#capNote').textContent = `Parte de ${money0(ini)} el ${fmtF(inicio, { day: 'numeric', month: 'short', year: 'numeric' })}. Suma ingresos y aportaciones que entran; resta gastos y aportaciones que salen.`;
+  const lista = scope.map(c => { const set = new Set([c.cuenta_id]); return { c, v: capCaja(mes, set) + invMes(mes, invScope().filter(i => i.cuenta_id === c.cuenta_id)).caja, ok: cap.mensual.some(r => r.mes === mes && r.cuenta_id === c.cuenta_id) }; }).filter(x => x.ok);
+  const iv = invMes(mes);
+  const filas = [...lista.map(x => ({ ic: x.c.tipo === 'ahorro' ? '🏦' : '💳', n: x.c.nombre, v: x.v })), ...(iv.valor > 0 ? [{ ic: '📈', n: 'Acciones (valor de mercado)', v: iv.valor }] : [])];
+  $('#capCuentas').innerHTML = filas.length > 1 ? filas.map(x => `<div class="li"><span class="ic">${x.ic}</span>
+      <div class="main"><div class="t">${esc(x.n)}</div></div><span class="amt">${money0(x.v)}</span></div>`).join('') : '';
+  $('#capNote').textContent = `Parte de ${money0(ini)} el ${fmtF(inicio, { day: 'numeric', month: 'short', year: 'numeric' })}. Suma ingresos y aportaciones que entran; resta gastos y aportaciones que salen${invScope().length ? '; las acciones cuentan a su valor de mercado' : ''}.`;
 
   const months = Array.from({ length: 12 }, (_, i) => addMonths(mes, i - 11));
   const vals = months.map(m => tiene(m) ? at(m) : null);
   const el = $('#capChart');
   if (vals.filter(v => v != null).length < 2) { el.innerHTML = '<div class="empty">Necesito al menos dos meses para dibujar la evolución.</div>'; return; }
   const col = enComun() ? 'var(--s-m2)' : 'var(--s-m1)';
-  lineChart(el, {
+  lineChart(el, { desdeCero: false,
     labels: months.map(mesCorto),
     series: [{ name: 'Saldo', color: col, vals }],
     aria: 'Evolución del saldo',
@@ -855,6 +958,122 @@ function renderCapital() {
       const d = i > 0 && vals[i - 1] != null ? vals[i] - vals[i - 1] : null;
       return `<div class="h">${esc(mesLargo(months[i]))}</div>${tipRow(col, 'Saldo', money0(vals[i]))}${d != null ? tipRow('', 'Cambio en el mes', (d >= 0 ? '+' : '−') + money0(Math.abs(d))) : ''}`; },
   });
+}
+
+
+/* ===================== Capital, acciones y previsión ===================== */
+const capTiene = mes => !!state.capital && state.capital.mensual.some(r => r.mes === mes && scopeIds().has(r.cuenta_id));
+const capCaja = (mes, set = scopeIds()) => sum((state.capital?.mensual || []).filter(r => r.mes === mes && set.has(r.cuenta_id)).map(r => +r.saldo_fin_mes));
+const invScope = () => { const ids = scopeIds(); return state.invs.filter(i => ids.has(i.cuenta_id)); };
+function precioInv(i) {
+  const c = state.cot[i.ticker];
+  if (c && c.moneda === 'EUR' && isFinite(+c.precio)) return { p: +c.precio, fuente: 'directo' };
+  if (i.precio_manual != null) return { p: +i.precio_manual, fuente: 'manual' };
+  return { p: +i.precio_compra, fuente: 'compra' };
+}
+function precioMes(i, mes) {
+  if (mes >= monthStart(today())) return precioInv(i).p;
+  const c = state.cot[i.ticker], h = c?.moneda === 'EUR' ? c.historia?.find(x => x.mes === mes) : null;
+  return h ? +h.precio : +i.precio_compra;
+}
+/* Valor de las acciones a final de mes y cuánto dinero salió (o volvió) de las cuentas por comprarlas o venderlas */
+function invMes(mes, list = invScope()) {
+  const fin = addMonths(mes, 1); let valor = 0, caja = 0, coste = 0;
+  for (const i of list) {
+    if (i.fecha_compra >= fin) continue;
+    const c = i.titulos * i.precio_compra, vendida = i.fecha_venta && i.fecha_venta < fin;
+    if (i.descontar) { caja -= c; if (vendida) caja += i.titulos * +i.precio_venta; }
+    if (!vendida) { valor += i.titulos * precioMes(i, mes); coste += c; }
+  }
+  return { valor, caja, coste, neto: valor + caja };
+}
+const capTotal = mes => capCaja(mes) + invMes(mes).neto;
+
+function renderForecast() {
+  const card = $('#fcCard'), cur = monthStart(today());
+  if (!capTiene(cur)) { card.hidden = true; return; }
+  card.hidden = false;
+  const year = +cur.slice(0, 4);
+  if (!state.fcHor) state.fcHor = +cur.slice(5, 7) >= 11 ? 'sig' : 'anio';
+  $('#fcSeg').innerHTML = [['anio', `Fin de ${year}`], ['sig', `Fin de ${year + 1}`]].map(([k, n]) => `<button data-v="${k}" class="${state.fcHor === k ? 'on' : ''}">${n}</button>`).join('');
+  const finH = `${state.fcHor === 'anio' ? year : year + 1}-12-01`;
+  // Ahorro de los últimos meses cerrados = cuánto creció el dinero en cuentas cada mes
+  const cerrados = [1, 2, 3, 4, 5, 6].map(k => addMonths(cur, -k)).filter(m => capTiene(m) && capTiene(addMonths(m, -1)));
+  const nets = cerrados.map(m => capCaja(m) - capCaja(addMonths(m, -1)));
+  const ult3 = nets.slice(0, 3);
+  let media = ult3.length ? sum(ult3) / ult3.length : monthAgg(cur).neto;
+  const sd = nets.length >= 3 ? Math.sqrt(sum(nets.map(x => (x - sum(nets) / nets.length) ** 2)) / nets.length) : Math.abs(media) * 0.5;
+  const ingMedio = ult3.length ? sum(cerrados.slice(0, 3).map(m => enComun() ? monthAgg(m).entradas : monthAgg(m).ing)) / ult3.length : 0;
+  const tasa = ingMedio ? media / ingMedio : NaN;
+  const extra = state.fcExtra, base = media + extra, alto = base + sd, bajo = base - sd;
+  const V0 = capTotal(cur), frac = 1 - +today().slice(8, 10) / daysIn(cur);
+  const nMeses = (+finH.slice(0, 4) - year) * 12 + +finH.slice(5, 7) - +cur.slice(5, 7);   // meses enteros tras el actual
+  const fin = r => V0 + r * (frac + nMeses);
+
+  // Serie: desde enero de este año (o lo que haya) hasta el horizonte
+  let ini = `${year}-01-01`; while (ini < cur && !capTiene(ini)) ini = addMonths(ini, 1);
+  const months = []; for (let m = ini; m <= finH; m = addMonths(m, 1)) months.push(m);
+  const ci = months.indexOf(cur);
+  const real = months.map((m, i) => i <= ci && capTiene(m) ? round2(i === ci ? V0 : capTotal(m)) : null);
+  const proy = r => months.map((m, i) => i < ci ? null : i === ci ? V0 : round2(V0 + r * (frac + (i - ci - 1) + 1)));
+  const pBase = proy(base), pAlto = proy(alto), pBajo = proy(bajo);
+  const finTxt = state.fcHor === 'anio' ? `31 dic ${year}` : `31 dic ${year + 1}`;
+  const sg = n => (n >= 0 ? '+' : '−') + money0(Math.abs(n));
+  $('#fcSub').textContent = `Si ${enComun() ? 'la cuenta común sigue' : 'sigues'} ahorrando como en los últimos ${ult3.length || 1} mes${ult3.length === 1 ? '' : 'es'}${extra ? ` y ${extra > 0 ? 'añades' : 'quitas'} ${money0(Math.abs(extra))} al mes` : ''}.`;
+  $('#fcKpis').innerHTML = `
+    <div><div class="k">Hoy</div><div class="v">${money0(V0)}</div><div class="d">${invMes(cur).valor > 0 ? `con ${money0(invMes(cur).valor)} en acciones` : '&nbsp;'}</div></div>
+    <div><div class="k">Previsto a ${esc(finTxt)}</div><div class="v">${money0(fin(base))}</div><div class="d">entre ${money0(fin(bajo))} y ${money0(fin(alto))}</div></div>
+    <div><div class="k">Ahorro al mes</div><div class="v">${sg(base)}</div><div class="d">${isFinite(tasa) && !enComun() ? `Tasa de ahorro ${pct((media + extra) / ingMedio)}` : sd ? `± ${money0(sd)} según el mes` : '&nbsp;'}</div></div>`;
+  $('#fcLegend').innerHTML = `<span><i class="sw line" style="background:var(--accent)"></i>Real</span><span><i class="sw line" style="background:repeating-linear-gradient(90deg,var(--s-ingresos) 0 4px,transparent 4px 7px)"></i>Previsión</span><span><i class="sw line dash" style="opacity:.5"></i>Rango habitual</span>`;
+  $('#fcExtraTxt').textContent = `${extra >= 0 ? '+' : '−'}${money0(Math.abs(extra))}/mes`;
+  $('#fcExtra').value = extra;
+  lineChart($('#fcChart'), {
+    desdeCero: false,
+    labels: months.map(m => mesCorto(m) + (m.slice(5, 7) === '01' && m !== months[0] ? ' ' + m.slice(2, 4) : '')),
+    series: [
+      { name: 'Alto', color: 'var(--muted)', vals: pAlto, dash: true, noLabel: true, width: 1, opacity: .45 },
+      { name: 'Bajo', color: 'var(--muted)', vals: pBajo, dash: true, noLabel: true, width: 1, opacity: .45 },
+      { name: 'Real', color: 'var(--accent)', vals: real, width: 2.5 },
+      { name: 'Previsión', color: 'var(--s-ingresos)', vals: pBase, dash: true },
+    ],
+    aria: 'Capital real y previsto hasta fin de año',
+    showLabel: (i, W) => { const st = months.length <= 12 ? (W < 520 ? 2 : 1) : (W < 520 ? 3 : 2); return (months.length - 1 - i) % st === 0; },
+    tip: i => `<div class="h">${esc(mesLargo(months[i]))}</div>${real[i] != null ? tipRow('var(--accent)', i === ci ? 'Hoy' : 'Real', money0(real[i])) : ''}${i >= ci && pBase[i] != null && i > ci ? tipRow('var(--s-ingresos)', 'Previsión', money0(pBase[i]), true) + tipRow('', 'Rango', `${money0(pBajo[i])} – ${money0(pAlto[i])}`) : ''}`,
+  });
+  $('#fcNote').textContent = `La media sale de cuánto creció ${enComun() ? 'la cuenta común' : 'tu dinero en cuentas'} cada mes${nets.length ? ` (${nets.slice(0, 3).map(sg).join(', ')})` : ''}; el rango es ± la variación típica de los últimos ${nets.length || 1} meses. Las acciones se dan por constantes a su precio de hoy. Las pagas extra solo cuentan si caen en esos meses.`;
+}
+
+function renderInversiones() {
+  const list = invScope(), card = $('#invCard');
+  if (!list.length) { card.hidden = true; return; }
+  card.hidden = false;
+  // La gráfica empieza el mes de la primera compra (como mucho 12 meses atrás)
+  const primera = monthStart(list.map(i => i.fecha_compra).sort()[0]);
+  let ini = addMonths(state.mes, -11); if (primera > ini) ini = primera;
+  const months = []; for (let m = ini; m <= state.mes; m = addMonths(m, 1)) months.push(m);
+  const rows = months.map(m => invMes(m));
+  const valor = rows.map(r => round2(r.valor)), coste = rows.map(r => round2(r.coste));
+  const hoy = invMes(state.mes), g = hoy.valor - hoy.coste;
+  $('#invSub').innerHTML = `Valor <b>${money0(hoy.valor)}</b> · invertido ${money0(hoy.coste)} · <span class="gan ${g >= 0 ? 'up' : 'down'}">${g >= 0 ? '▲' : '▼'} ${money0(Math.abs(g))}${hoy.coste ? ` (${pct(g / hoy.coste, 1)})` : ''}</span>`;
+  $('#invLegend').innerHTML = `<span><i class="sw line" style="background:var(--s-c3)"></i>Valor de mercado</span><span><i class="sw line dash"></i>Invertido</span>`;
+  if (months.length >= 2) lineChart($('#invChart'), {
+    labels: months.map(mesCorto), desdeCero: false,
+    series: [{ name: 'Valor', color: 'var(--s-c3)', vals: valor }, { name: 'Invertido', color: 'var(--muted)', vals: coste, dash: true }],
+    aria: 'Valor de las acciones frente a lo invertido',
+    showLabel: (i, W) => (months.length - 1 - i) % (W < 520 && months.length > 6 ? 2 : 1) === 0,
+    tip: i => valor[i] == null ? `<div class="h">${esc(mesLargo(months[i]))}</div>Sin acciones` : `<div class="h">${esc(mesLargo(months[i]))}</div>${tipRow('var(--s-c3)', 'Valor', money0(valor[i]))}${tipRow('var(--muted)', 'Invertido', money0(coste[i]), true)}${tipRow('', 'Ganancia', (valor[i] >= coste[i] ? '+' : '−') + money0(Math.abs(valor[i] - coste[i])))}`,
+  });
+  else $('#invChart').innerHTML = `<div class="empty">La evolución se verá a partir del mes que viene (compraste en ${esc(mesNombre(primera))}).</div>`;
+  const fin = addMonths(state.mes, 1);
+  $('#invList').innerHTML = list.filter(i => i.fecha_compra < fin).map(i => {
+    const vendida = i.fecha_venta && i.fecha_venta < fin, p = vendida ? +i.precio_venta : precioMes(i, state.mes);
+    const v = i.titulos * p, c = i.titulos * i.precio_compra, gi = v - c;
+    return `<div class="li"><span class="ic">📈</span><div class="main"><div class="t">${esc(i.empresa)}</div>
+      <div class="s">${esc(i.ticker)} · ${NUM0.format(i.titulos)} títulos a ${money(p)}${vendida ? ' · vendidas' : ''}</div></div>
+      <span style="text-align:right"><span class="amt">${money0(v)}</span><br><span class="gan ${gi >= 0 ? 'up' : 'down'}">${gi >= 0 ? '▲' : '▼'} ${pct(c ? gi / c : 0, 1)}</span></span></div>`;
+  }).join('');
+  const fuentes = new Set(list.map(i => precioInv(i).fuente));
+  $('#invNote').textContent = state.cotErr ? state.cotErr + '.' : fuentes.has('compra') ? 'Alguna acción no tiene cotización: se usa su precio de compra. Puedes fijar un precio manual desde Plan.' : 'Cotizaciones de cierre de cada mes, en euros (Yahoo Finance, con unos minutos de retraso).';
 }
 
 function renderCats() {
@@ -1009,7 +1228,9 @@ function bindGeneral() {
   $('#loginCode').addEventListener('input', e => { e.target.value = e.target.value.replace(/\D/g, ''); });
   $('#loginCode').addEventListener('keydown', e => { if (e.key === 'Enter') verify(); });
   $('#codeBack').addEventListener('click', () => { $('#loginStep1').hidden = false; $('#loginStep2').hidden = true; $('#loginMsg').textContent = ''; });
-  let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (state.started) { renderRitmo(); renderEvo(); renderCapital(); } }, 150); });
+  let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (state.started) { renderRitmo(); renderEvo(); renderCapital(); renderForecast(); renderInversiones(); } }, 150); });
+  $('#fcSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; state.fcHor = b.dataset.v; renderForecast(); });
+  $('#fcExtra').addEventListener('input', e => { state.fcExtra = +e.target.value; renderForecast(); });
 }
 
 bindGeneral();
