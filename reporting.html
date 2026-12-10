@@ -574,7 +574,7 @@ function supaApi() {
       return paged(() => sb.from('v_movimientos').select(COLS).eq('hogar_id', hogarId).gte('fecha', desde).lt('fecha', hasta).order('fecha').order('id'));
     },
     async trs(desde, hasta) {
-      return paged(() => sb.from('transferencias').select('id,fecha,de_cuenta,a_cuenta,importe,miembro_id,nota,liquidacion_id').eq('hogar_id', hogarId).eq('anulado', false).gte('fecha', desde).lt('fecha', hasta).order('fecha').order('id'));
+      return paged(() => sb.from('transferencias').select('*').eq('hogar_id', hogarId).eq('anulado', false).gte('fecha', desde).lt('fecha', hasta).order('fecha').order('id'));
     },
     async presupuestos() { return ok(await sb.from('presupuestos').select('categoria_id,importe,mes,ambito,miembro_id').eq('hogar_id', hogarId).order('mes')); },
     async objetivos() { return ok(await sb.from('v_objetivos').select('*').eq('hogar_id', hogarId).eq('activo', true).order('created_at')); },
@@ -676,7 +676,7 @@ async function start() {
       api.presupuestos().catch(() => []), api.objetivos().catch(() => []), api.deudores().catch(() => []),
     ]);
     state.movs.forEach(m => { m.importe = +m.importe; m.pct_pagador = +m.pct_pagador; m.mes = m.mes || monthStart(m.fecha); });
-    state.trs.forEach(t => { t.importe = +t.importe; });
+    state.trs.forEach(t => { t.importe = +t.importe; t.cuenta_como = t.cuenta_como == null ? null : +t.cuenta_como; });
     state.invs = (await api.inversiones().catch(() => [])).map(i => ({ ...i, titulos: +i.titulos, precio_compra: +i.precio_compra }));
     if (state.invs.length) { const r = await cargarCotizaciones(state.invs); state.cot = r.cache; state.cotErr = r.error; }
   } catch (e) { state.started = false; return showMsg(e.message); }
@@ -724,12 +724,15 @@ function monthAgg(mes, hastaDia = 31) {
   const ts = state.trs.filter(t => monthStart(t.fecha) === mes && okDay(t.fecha) && ids.has(t.de_cuenta) !== ids.has(t.a_cuenta));
   const ing = sum(ms.filter(m => m.tipo === 'ingreso').map(m => m.importe));
   const gas = sum(ms.filter(m => m.tipo === 'gasto').map(m => m.importe));
-  const apIn = sum(ts.filter(t => ids.has(t.a_cuenta)).map(t => t.importe));
+  const apIn = sum(ts.filter(t => ids.has(t.a_cuenta)).map(t => t.importe));                 // dinero que entra de verdad
+  const apInCuenta = sum(ts.filter(t => ids.has(t.a_cuenta)).map(cuentaComo));                // lo que cuenta como aportado
   const cid = comun()?.id;
   const salidas = sum(ts.filter(t => ids.has(t.de_cuenta)).map(t => t.importe));
   const apOut = sum(ts.filter(t => ids.has(t.de_cuenta) && t.a_cuenta === cid).map(t => t.importe));
   const neto = ing + apIn - gas - salidas;
-  return { ms, ts, ing, gas, apIn, apOut, neto, entradas: ing + apIn, tasa: ing ? neto / ing : NaN };
+  return { ms, ts, ing, gas, apIn, apInCuenta, apOut, neto, entradas: ing + apIn, tasa: ing ? neto / ing : NaN };
+}
+function cuentaComo(t) { return t.cuenta_como != null ? +t.cuenta_como : t.importe;
 }
 
 /* Presupuesto que rige en el mes para la cuenta elegida (el último fijado antes o en ese mes). */
@@ -791,10 +794,10 @@ function renderKpis() {
       k('Ahorro', sgn0(a.neto), isFinite(a.tasa) ? `Tasa de ahorro: <b>${pct(a.tasa)}</b>` : '');
   } else {
     const ids = scopeIds(), o = otro();
-    const por = id => sum(a.ts.filter(t => ids.has(t.a_cuenta) && t.miembro_id === id).map(t => t.importe));
+    const por = id => sum(a.ts.filter(t => ids.has(t.a_cuenta) && t.miembro_id === id).map(cuentaComo));
     $('#kpis').innerHTML =
       k(`Gastos${enCurso ? ' · mes en curso' : ''}`, money0(a.gas), deltaTxt(a.gas, p.gas, pl)) +
-      k('Aportaciones', money0(a.apIn), deltaTxt(a.apIn, p.apIn, pl, true)) +
+      k('Aportaciones', money0(a.apInCuenta), deltaTxt(a.apInCuenta, p.apInCuenta, pl, true)) +
       k('Diferencia', sgn0(a.neto), 'Lo que entra menos lo que sale') +
       k('Aportado por ti', money0(por(me().id)), o ? `${esc(o.nombre)}: ${money0(por(o.id))}` : '');
   }
@@ -1149,7 +1152,7 @@ function renderSide() {
   const a = monthAgg(state.mes), bx = $('#balance'), ms = miembrosOrd();
   if (enComun()) {
     const ids = scopeIds();
-    const tot = Object.fromEntries(ms.map(m => [m.id, sum(a.ts.filter(t => ids.has(t.a_cuenta) && t.miembro_id === m.id).map(t => t.importe))]));
+    const tot = Object.fromEntries(ms.map(m => [m.id, sum(a.ts.filter(t => ids.has(t.a_cuenta) && t.miembro_id === m.id).map(cuentaComo))]));
     const all = sum(Object.values(tot)), max = Math.max(...Object.values(tot), 1);
     $('#sideTitle').textContent = 'Aportaciones del mes';
     $('#sideSub').textContent = all ? `Entre los dos: ${money0(all)}.` : 'Aún no hay aportaciones este mes.';
