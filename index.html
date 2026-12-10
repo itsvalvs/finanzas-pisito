@@ -918,7 +918,8 @@ function demoApi() {
     async registrarParte(id, importe, de, fecha) {
       for (const a of aps) for (const p of a.partes) if (p.id === id) {
         if (p.estado === 'hecha') throw new Error('Esta parte ya está registrada');
-        const tr = addTr({ fecha, de_cuenta: de, a_cuenta: a.cuenta_destino, importe: round2(importe), miembro_id: p.miembro_id, aportacion_id: a.id, nota: a.concepto });
+        const tr = addTr({ fecha, de_cuenta: de, a_cuenta: a.cuenta_destino, importe: round2(importe), miembro_id: p.miembro_id, aportacion_id: a.id, nota: a.concepto,
+          cuenta_como: p.ajuste ? p.importe : null });   // con deuda compensada cuenta su parte entera aunque transfiera menos
         p.estado = 'hecha'; p.transferencia_id = tr.id;
         return tr.id;
       }
@@ -985,7 +986,8 @@ function demoApi() {
         const o = a.partes.find(x => x.ajuste < 0);
         const l = p.ajuste_salda ? { id: nid('l'), fecha, de_miembro: p.miembro_id, a_miembro: o.miembro_id, importe: p.ajuste, nota: 'Compensado en ' + (a.concepto || 'aportación'), estado: 'aceptada', created_at: now() } : null;
         if (l) liqs.push(l);
-        const t = addTr({ fecha, de_cuenta: de, a_cuenta: a.cuenta_destino, importe: p.ajuste, miembro_id: o.miembro_id, aportacion_id: a.id, liquidacion_id: l?.id || null, compensacion: true, nota: 'Deuda compensada · ' + (a.concepto || 'aportación') });
+        const t = addTr({ fecha, de_cuenta: de, a_cuenta: a.cuenta_destino, importe: p.ajuste, miembro_id: o.miembro_id, aportacion_id: a.id, liquidacion_id: l?.id || null, nota: 'Deuda compensada · ' + (a.concepto || 'aportación'),
+          cuenta_como: o.estado === 'hecha' && !o.transferencia_id ? o.importe : 0 });
         if (l) l.transferencia_id = t.id; p.compensada = true; return;
       }
     },
@@ -2854,7 +2856,7 @@ async function loadList() {
     const vis = new Set(visibles().map(c => c.id));
     state.movs = movs.map(m => ({ ...m, importe: +m.importe, pct_pagador: +m.pct_pagador }))
       .filter(m => vis.has(m.cuenta_id) || (!m.cuenta_id && m.pagado_por === me().id));
-    state.trs = trs.map(t => ({ ...t, importe: +t.importe })).filter(t => vis.has(t.de_cuenta) || vis.has(t.a_cuenta));
+    state.trs = trs.map(t => ({ ...t, importe: +t.importe, cuenta_como: t.cuenta_como == null ? null : +t.cuenta_como })).filter(t => vis.has(t.de_cuenta) || vis.has(t.a_cuenta));
     state.bal = bal;
     renderList();
   } catch (e) { $('#lista').innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
@@ -2870,17 +2872,18 @@ function renderList() {
   const gastos = movs.filter(m => m.tipo === 'gasto').reduce((s, m) => s + m.importe, 0);
   const ingresos = movs.filter(m => m.tipo === 'ingreso').reduce((s, m) => s + m.importe, 0);
   const out = trs.filter(t => t.dir < 0 && esComun(t.a_cuenta)).reduce((s, t) => s + t.importe, 0);
-  const inn = trs.filter(t => t.dir > 0).reduce((s, t) => s + t.importe, 0);
+  const inn = trs.filter(t => t.dir > 0).reduce((s, t) => s + t.importe, 0);                 // dinero que entra de verdad
+  const innCuenta = trs.filter(t => t.dir > 0).reduce((s, t) => s + cuentaComo(t), 0);      // lo que cuenta como aportado
   const outAll = trs.filter(t => t.dir < 0).reduce((s, t) => s + t.importe, 0);
   $('#stats').innerHTML = v === 'comun' ? `
     <div class="stat"><div class="k">Gastos</div><div class="v">${money(gastos)}</div></div>
-    <div class="stat"><div class="k">Aportaciones</div><div class="v" style="color:var(--ingreso)">${money(inn)}</div></div>
+    <div class="stat"><div class="k">Aportaciones</div><div class="v" style="color:var(--ingreso)">${money(innCuenta)}</div></div>
     <div class="stat"><div class="k">Diferencia</div><div class="v">${money(inn + ingresos - gastos - outAll)}</div></div>` : `
     <div class="stat"><div class="k">Gastos</div><div class="v">${money(gastos)}</div></div>
     <div class="stat"><div class="k">Ingresos</div><div class="v" style="color:var(--ingreso)">${money(ingresos)}</div></div>
     <div class="stat"><div class="k">Aportado a común</div><div class="v">${money(out)}</div></div>`;
   if (v === 'comun') {
-    const por = state.cat.miembros.map(m => [m, trs.filter(t => t.dir > 0 && t.miembro_id === m.id).reduce((s, t) => s + t.importe, 0)]);
+    const por = state.cat.miembros.map(m => [m, trs.filter(t => t.dir > 0 && t.miembro_id === m.id).reduce((s, t) => s + cuentaComo(t), 0)]);
     $('#scope').textContent = 'Aportado este mes: ' + por.map(([m, x]) => `${nombreCorto(m)} ${money(x)}`).join(' · ');
   } else $('#scope').textContent = '';
 
@@ -2956,6 +2959,8 @@ function renderList() {
   }).join('');
 }
 const TABLA = { m: 'movimientos', t: 'transferencias' };
+/* Lo que una transferencia cuenta como aportación (con deuda compensada puede ser distinto del dinero que se mueve) */
+const cuentaComo = t => t.cuenta_como != null ? +t.cuenta_como : t.importe;
 const solDe = (tabla, id) => state.sols.find(x => x.tabla === tabla && x.registro_id === id && x.estado === 'pendiente');
 const solsParaMi = () => state.sols.filter(x => x.estado === 'pendiente' && x.solicitado_por !== me().id && !(x.aprobado_por || []).includes(me().id));
 /* ¿Lo puedo borrar o editar yo solo? (cuenta personal mía y no afecta a nadie más) */
@@ -2982,9 +2987,12 @@ function itemHTML(m) {
     const de = cuenta(m.de_cuenta), a = cuenta(m.a_cuenta);
     const compensa = !!m.aportacion_id && (!!m.liquidacion_id || /^Deuda compensada/.test(m.nota || '')), pago = !!m.liquidacion_id;
     ic = compensa ? '⚖️' : pago ? '🤝' : '⇄'; color = '#0F6B5F';
-    title = compensa ? `Deuda compensada · cuenta como aportación de ${nombreCorto(miembro(m.miembro_id))}`
+    const benef = miembro(m.miembro_id), pagador = miembro(cuenta(m.de_cuenta)?.titular_id);
+    title = compensa ? `Deuda compensada · ${benef?.id === me().id ? 'la pone ' + (pagador?.nombre || 'tu pareja') + ' por ti' : 'la pones tú por ' + (benef?.nombre || '—')}`
       : pago ? (m.dir > 0 ? `Pago de ${nombreCorto(miembro(m.miembro_id))}` : `Pago a ${otro()?.nombre || ''}`) : m.nota || (m.dir > 0 ? `Aportación de ${nombreCorto(miembro(m.miembro_id))}` : `Aportación a ${nombreCuenta(a).toLowerCase()}`);
     sub = m.dir > 0 ? `Desde ${nombreCuenta(de)} · ${nombreCorto(miembro(m.miembro_id))}` : `A ${nombreCuenta(a).toLowerCase()} · ${nombreCorto(miembro(m.miembro_id))}`;
+    if (compensa) sub = `Desde ${nombreCuenta(cuenta(m.de_cuenta))} · ya contado en la parte de ${nombreCorto(benef).replace('Tú', 'ti')}`;
+    else if (m.cuenta_como != null && Math.abs(m.cuenta_como - m.importe) >= 0.005) sub += ` · cuenta como ${money(m.cuenta_como)}`;
     badge = `<span class="badge">${compensa ? 'Compensación' : pago ? 'Pago de deuda' : 'Aportación'}</span>`;
     amt = `<span class="amt ${m.dir > 0 ? 'ingreso' : ''}">${m.dir > 0 ? '+' : '−'}${money(m.importe)}</span>`;
   } else if (m.tipo === 'adelanto' || m.tipo === 'devolucion') {
